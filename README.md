@@ -62,3 +62,7 @@ scripts/bootstrap.sh                             # once: Terraform state and dep
 scripts/tf.sh <env> <stack> plan                 # preview
 scripts/tf.sh <env> <stack> apply                # apply exactly what was previewed
 ```
+
+## License
+
+[MIT](LICENSE)
