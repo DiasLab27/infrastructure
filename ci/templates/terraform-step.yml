@@ -1,0 +1,25 @@
+# Runs scripts/tf.sh signed in as the infra identity of the environment.
+# Terraform and the Databricks provider both reuse the Azure CLI session: no secret, no token.
+parameters:
+  - name: environment
+    type: string
+  - name: arguments
+    type: string
+  - name: displayName
+    type: string
+  - name: allowDestructive
+    type: boolean
+    default: false
+
+steps:
+  - task: AzureCLI@3
+    displayName: ${{ parameters.displayName }}
+    inputs:
+      connectionType: azureRM
+      azureSubscription: infra-${{ parameters.environment }}
+      scriptType: bash
+      scriptLocation: inlineScript
+      keepAzSessionActive: true # a workspace creation outlives the federated token
+      inlineScript: scripts/tf.sh ${{ parameters.environment }} ${{ parameters.arguments }}
+    env:
+      ALLOW_DESTRUCTIVE: ${{ lower(parameters.allowDestructive) }}

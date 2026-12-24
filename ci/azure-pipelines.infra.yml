@@ -1,0 +1,119 @@
+# =============================================================================
+# Infrastructure pipeline (Azure DevOps)
+#   pull request : offline checks, then a plan of dev
+#   main         : dev -> staging -> prod, plan then apply of that exact plan
+#   nightly      : drift detection on every environment
+#
+# Set up once (details in docs/getting-started.md):
+#   - service connections   infra-dev, infra-staging, infra-prod  (workload identity federation)
+#   - environments          infra-dev, infra-staging, infra-prod  (approvals on staging and prod)
+# =============================================================================
+
+trigger:
+  branches:
+    include: [main]
+  paths:
+    exclude: [docs/**, README.md]
+
+pr:
+  branches:
+    include: [main]
+
+schedules:
+  - cron: "0 3 * * 1-5"
+    displayName: Nightly drift detection
+    branches:
+      include: [main]
+    always: true
+
+parameters:
+  - name: environments
+    displayName: Environments, in promotion order
+    type: object
+    default: [dev, staging, prod]
+  - name: allowDestructive
+    displayName: Allow the deletion of protected resources (storage, workspace, catalogs...)
+    type: boolean
+    default: false
+
+variables:
+  terraformVersion: "1.17.3"
+  tflintVersion: "0.66.0"
+  trivyVersion: "0.77.0"
+
+# Replace by a self-hosted pool if the workspace has no public network access.
+pool:
+  vmImage: ubuntu-latest
+
+stages:
+  - stage: checks
+    displayName: Checks
+    jobs:
+      - job: offline
+        displayName: Format, validate, test, lint, scan
+        steps:
+          - template: templates/install-terraform.yml
+          - script: scripts/test.sh
+            displayName: Format, validate, test
+          - script: |
+              set -euo pipefail
+              curl -fsSLo /tmp/tflint.zip "https://github.com/terraform-linters/tflint/releases/download/v$(tflintVersion)/tflint_linux_amd64.zip"
+              unzip -qo /tmp/tflint.zip -d /tmp/bin
+              /tmp/bin/tflint --recursive --config "$PWD/.tflint.hcl"
+            displayName: Lint
+          - script: |
+              set -euo pipefail
+              mkdir -p /tmp/bin
+              curl -fsSL "https://github.com/aquasecurity/trivy/releases/download/v$(trivyVersion)/trivy_$(trivyVersion)_Linux-64bit.tar.gz" | tar -xz -C /tmp/bin trivy
+              /tmp/bin/trivy config --exit-code 1 --severity MEDIUM,HIGH,CRITICAL --ignorefile .trivyignore .
+            displayName: Security scan
+
+  # --- Pull request: what would change in the first environment? -------------
+  - ${{ if eq(variables['Build.Reason'], 'PullRequest') }}:
+      - stage: pr_plan
+        displayName: Plan ${{ parameters.environments[0] }}
+        dependsOn: checks
+        jobs:
+          - ${{ each stack in split('20-platform,30-workspace', ',') }}:
+              - job: plan_${{ replace(stack, '-', '_') }}
+                displayName: Plan ${{ stack }}
+                steps:
+                  - template: templates/install-terraform.yml
+                  - template: templates/terraform-step.yml
+                    parameters:
+                      environment: ${{ parameters.environments[0] }}
+                      displayName: Plan ${{ stack }}
+                      arguments: ${{ stack }} plan -lock=false
+
+  # --- Nightly: does reality still match the code? ---------------------------
+  - ${{ if eq(variables['Build.Reason'], 'Schedule') }}:
+      - ${{ each env in parameters.environments }}:
+          - stage: drift_${{ env }}
+            displayName: Drift ${{ env }}
+            dependsOn: checks
+            jobs:
+              - ${{ each stack in split('20-platform,30-workspace', ',') }}:
+                  - job: drift_${{ replace(stack, '-', '_') }}
+                    displayName: Drift ${{ stack }}
+                    steps:
+                      - template: templates/install-terraform.yml
+                      - template: templates/terraform-step.yml
+                        parameters:
+                          environment: ${{ env }}
+                          displayName: Compare ${{ stack }}
+                          arguments: ${{ stack }} drift
+
+  # --- main: promotion -------------------------------------------------------
+  - ${{ if and(eq(variables['Build.SourceBranch'], 'refs/heads/main'), notIn(variables['Build.Reason'], 'PullRequest', 'Schedule')) }}:
+      - ${{ each env in parameters.environments }}:
+          - template: templates/deploy-stack.yml
+            parameters:
+              environment: ${{ env }}
+              stack: 20-platform
+              allowDestructive: ${{ parameters.allowDestructive }}
+          # Planned after the platform is applied: it reads the platform outputs.
+          - template: templates/deploy-stack.yml
+            parameters:
+              environment: ${{ env }}
+              stack: 30-workspace
+              allowDestructive: ${{ parameters.allowDestructive }}

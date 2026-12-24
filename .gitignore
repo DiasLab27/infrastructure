@@ -1,0 +1,26 @@
+# Terraform working files
+**/.terraform/
+.work/
+*.tfstate
+*.tfstate.*
+*.tfplan
+*.tfvars.json
+override.tf
+*_override.tf
+# .terraform.lock.hcl of the stacks is versioned on purpose: it pins the provider builds
+modules/**/.terraform.lock.hcl
+
+# Databricks bundles
+.databricks/
+
+# Secrets: never commit
+.env
+*.pem
+*.key
+*.pfx
+*.p12
+
+# Editors and OS
+.idea/
+.vscode/
+.DS_Store

@@ -1,0 +1,52 @@
+# Plan, approval (on the Azure DevOps environment), then apply of the saved plan.
+parameters:
+  - name: environment
+    type: string
+  - name: stack
+    type: string
+  - name: allowDestructive
+    type: boolean
+
+stages:
+  - stage: ${{ parameters.environment }}_${{ replace(parameters.stack, '-', '_') }}
+    displayName: ${{ parameters.environment }} / ${{ parameters.stack }}
+    variables:
+      planDirectory: .work/${{ parameters.environment }}/${{ parameters.stack }}
+    jobs:
+      - job: plan
+        displayName: Plan
+        steps:
+          - template: install-terraform.yml
+          - template: terraform-step.yml
+            parameters:
+              environment: ${{ parameters.environment }}
+              displayName: Plan
+              arguments: ${{ parameters.stack }} plan
+              allowDestructive: ${{ parameters.allowDestructive }}
+          # A plan can contain sensitive values: keep the retention short and the project private.
+          - publish: $(planDirectory)/plan.tfplan
+            artifact: plan-${{ parameters.environment }}-${{ parameters.stack }}
+            displayName: Publish the plan
+
+      - deployment: apply
+        displayName: Apply
+        dependsOn: plan
+        environment: infra-${{ parameters.environment }}
+        strategy:
+          runOnce:
+            deploy:
+              steps:
+                - template: install-terraform.yml
+                - download: current
+                  artifact: plan-${{ parameters.environment }}-${{ parameters.stack }}
+                  displayName: Download the plan
+                - script: |
+                    mkdir -p "$(planDirectory)"
+                    cp "$(Pipeline.Workspace)/plan-${{ parameters.environment }}-${{ parameters.stack }}/plan.tfplan" "$(planDirectory)/"
+                  displayName: Restore the plan
+                - template: terraform-step.yml
+                  parameters:
+                    environment: ${{ parameters.environment }}
+                    displayName: Apply
+                    arguments: ${{ parameters.stack }} apply
+                    allowDestructive: ${{ parameters.allowDestructive }}

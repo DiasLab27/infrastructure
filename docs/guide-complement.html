@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><title>Guide complet Azure Databricks : complément</title>
+<style>
+@page{size:A4;margin:15mm 16mm 15mm}
+body{font:9.7pt/1.45 "Liberation Sans",Arial,sans-serif;color:#1b1f24;margin:0}
+h1{font-size:18pt;line-height:1.25;margin:0 0 4pt;color:#0b5394}
+h2{font-size:13pt;color:#0b5394;border-bottom:1.5pt solid #0b5394;padding-bottom:3pt;margin:16pt 0 7pt;break-after:avoid}
+h3{font-size:10.5pt;margin:12pt 0 3pt;break-after:avoid}
+p{margin:0 0 7pt}ul,ol{margin:0 0 8pt;padding-left:16pt}li{margin-bottom:3pt}
+table{border-collapse:collapse;width:100%;margin:6pt 0 10pt;font-size:9pt}
+th{background:#0b5394;color:#fff;text-align:left}th,td{padding:5pt 7pt;border:.5pt solid #c5ccd3;vertical-align:top}
+tr{break-inside:avoid}thead{display:table-header-group}
+code{font:8.6pt "DejaVu Sans Mono",monospace;background:#eef2f6;padding:0 2pt;overflow-wrap:anywhere}
+pre{background:#f4f6f8;border-left:2.5pt solid #0b5394;padding:7pt 9pt;white-space:pre-wrap;break-inside:avoid;margin:4pt 0 9pt}
+pre code{background:none;padding:0}
+td:first-child code{overflow-wrap:normal;white-space:nowrap}
+.lead{color:#4a5560;margin-bottom:10pt}
+</style></head><body>
+
+<h1>Complément au guide : du tutoriel au socle réutilisable</h1>
+<p class="lead">Suite des parties 1 à 4. Décembre 2026. Le code correspondant est celui de ce dépôt ; <code>docs/getting-started.md</code> donne la procédure pas à pas.</p>
+
+<h2>Partie 5 : corrections à apporter aux parties 1 à 4</h2>
+<p>Le guide décrit la bonne architecture. En revanche, son code Terraform, appliqué tel quel, échoue ou laisse la plateforme ouverte sur les points suivants.</p>
+<table><thead><tr><th style="width:27%">Dans le guide</th><th style="width:38%">Problème</th><th>Dans le framework</th></tr></thead><tbody>
+<tr><td>VNet sans sortie Internet déclarée (partie 2, étape 3)</td><td>Depuis le 31 mars 2026, un nouveau VNet n'a plus d'accès sortant implicite. Sans NAT Gateway ni pare-feu, les clusters ne démarrent pas.</td><td>NAT Gateway par défaut, ou route vers le pare-feu du hub (<code>egress_mode</code>).</td></tr>
+<tr><td>Provider Databricks configuré à partir du workspace créé dans le même code</td><td>Terraform doit se connecter à un workspace qui n'existe pas encore. Le comportement est fragile à la création, et surtout au remplacement ou à la destruction.</td><td>Deux couches, deux états : <code>20-platform</code> puis <code>30-workspace</code>.</td></tr>
+<tr><td>Key Vault relié par Secret Scope (1.2)</td><td>Ces scopes n'acceptent que les coffres en mode <em>Vault access policy</em>. Or un nouveau coffre utilise Azure RBAC par défaut.</td><td>Secrets gérés par Unity Catalog avec RBAC, ou scope avec bascule automatique du mode du coffre.</td></tr>
+<tr><td>Compte de stockage sans règles réseau (étape 4)</td><td>Accessible depuis Internet, clés de compte actives.</td><td>Pare-feu fermé, clés désactivées, private endpoints <code>dfs</code>, <code>blob</code> et <code>queue</code>.</td></tr>
+<tr><td>Serverless recommandé par défaut (1.5)</td><td>Une fois le pare-feu du stockage fermé, le calcul serverless est bloqué : il ne passe pas par votre VNet.</td><td>Private endpoints serverless (NCC), à approuver avec <code>approve-serverless-endpoints.sh</code>.</td></tr>
+<tr><td><code>azurerm ~> 4.0</code></td><td>La version 5 est la version courante. Elle n'enregistre plus les fournisseurs de ressources Azure automatiquement.</td><td><code>azurerm ~> 5.16</code>, fournisseurs enregistrés explicitement, versions figées par <code>.terraform.lock.hcl</code>.</td></tr>
+<tr><td>Aucun état distant</td><td>Travail en équipe et CI/CD impossibles.</td><td>Un conteneur d'état par environnement, sans clé d'accès, avec versions.</td></tr>
+<tr><td>Code des étapes 3 et 4 coupé en bas de page</td><td>La fin des fichiers manque dans le PDF, dont la ressource workspace.</td><td>Code complet dans <code>modules/</code>.</td></tr>
+</tbody></table>
+<p><strong>À propos du document d'analyse.</strong> Il recommande d'activer le versioning des blobs. Cette fonction, comme le change feed, n'est pas prise en charge sur ADLS Gen2 (espace de noms hiérarchique). La protection repose sur la suppression réversible (30 jours) et sur l'historique des tables Delta.</p>
+
+<h2>Partie 6 : architecture du framework</h2>
+<table><thead><tr><th>Couche</th><th>Contenu</th><th>Exécutée par</th></tr></thead><tbody>
+<tr><td><code>00-bootstrap</code></td><td>Stockage de l'état Terraform, identités de déploiement sans mot de passe</td><td>Owner de la souscription, une fois</td></tr>
+<tr><td><code>10-account</code></td><td>Groupes Entra ID et service principals dans le compte Databricks, metastore si la région n'en a pas</td><td>Administrateur du compte Databricks, une fois par région</td></tr>
+<tr><td><code>20-platform</code></td><td>Réseau, stockage, Key Vault, workspace, journaux, budget, verrous</td><td>CI/CD, par environnement</td></tr>
+<tr><td><code>30-workspace</code></td><td>Unity Catalog, droits, politiques de calcul, SQL Warehouses, connectivité serverless</td><td>CI/CD, par environnement</td></tr>
+</tbody></table>
+<p>Le code est commun à tous les environnements. Seuls les fichiers de <code>envs/&lt;environnement&gt;/</code> changent. Pour un nouveau projet :</p>
+<pre><code>scripts/new-env.sh ventes dev 10.20.0.0/20
+scripts/bootstrap.sh
+scripts/tf.sh dev 20-platform plan
+scripts/tf.sh dev 20-platform apply</code></pre>
+
+<h3>Identités : qui fait quoi</h3>
+<table><thead><tr><th>Identité</th><th>Droits</th></tr></thead><tbody>
+<tr><td><code>&lt;env&gt;-infra</code> (Terraform)</td><td>Contributor sur la souscription. Peut attribuer six rôles précis, et aucun autre : elle ne peut pas se donner le rôle Owner. N'accède qu'à l'état de son environnement.</td></tr>
+<tr><td><code>&lt;env&gt;-data</code> (bundles)</td><td>Aucun droit Azure. Construit dans les catalogues de son environnement.</td></tr>
+<tr><td>Access Connector <code>-lake</code></td><td>Lit et écrit dans le Data Lake pour Unity Catalog.</td></tr>
+<tr><td>Access Connector <code>-kv</code></td><td>Lit les secrets. N'a aucun accès aux données.</td></tr>
+<tr><td>Groupes Entra ID</td><td>Seuls destinataires des droits humains. Les membres se gèrent dans Entra ID.</td></tr>
+</tbody></table>
+<p>Aucune de ces identités n'a de mot de passe ni de jeton à renouveler. Azure DevOps s'authentifie par fédération d'identité (OIDC).</p>
+
+<h3>Isolation entre environnements</h3>
+<p>Les catalogues, credentials et external locations sont liés à leur seul workspace (mode <code>ISOLATED</code>). Même avec un metastore commun, le workspace de dev ne voit pas le catalogue de production.</p>
+
+<h2>Partie 7 : CI/CD et exploitation</h2>
+<ol>
+<li><strong>Pull request :</strong> format, validation, tests hors ligne, TFLint, Trivy, puis plan de dev.</li>
+<li><strong>Fusion sur <code>main</code> :</strong> dev, staging, prod dans l'ordre. Le plan est publié, approuvé, puis ce plan exact est appliqué.</li>
+<li><strong>Chaque nuit :</strong> comparaison entre le code et la réalité. Le pipeline échoue si quelqu'un a modifié une ressource à la main.</li>
+</ol>
+<h3>Garde-fous contre les erreurs</h3>
+<ul>
+<li>Un plan qui supprime ou remplace un stockage, un workspace, un catalogue ou un réseau est refusé, sauf avec <code>ALLOW_DESTRUCTIVE=true</code>.</li>
+<li><code>destroy</code> est refusé en production, et des verrous Azure protègent le stockage, le coffre et le workspace.</li>
+<li>Les configurations réelles de chaque environnement sont testées sans accès au cloud (<code>scripts/test.sh</code>).</li>
+</ul>
+<h3>FinOps</h3>
+<ul>
+<li>Budget mensuel couvrant aussi le groupe de ressources managé, où sont facturées les VM des clusters.</li>
+<li>Trois politiques de calcul (<code>personal</code>, <code>shared</code>, <code>jobs</code>) : types de VM autorisés, taille maximale et, pour les clusters interactifs, arrêt automatique (15 minutes par défaut).</li>
+<li>Mêmes étiquettes dans Azure et dans Databricks, pour croiser la facture Azure avec les tables système :</li>
+</ul>
+<pre><code>SELECT custom_tags['CostCenter'] AS centre_de_cout, sku_name, SUM(usage_quantity) AS dbu
+FROM system.billing.usage
+WHERE usage_date >= current_date() - INTERVAL 30 DAYS
+GROUP BY ALL ORDER BY dbu DESC;</code></pre>
+<h3>Lien avec les bundles (partie 3)</h3>
+<p><code>scripts/export-bundle-vars.sh</code> transmet au bundle le nom du compte de stockage, le catalogue et les identifiants des warehouses. Ils ne sont donc plus recopiés à la main. Règle à retenir : si les schémas sont déclarés dans Terraform, ne les déclarez pas aussi dans <code>resources/schemas.yml</code>.</p>
+
+<h2>Partie 8 : liste de contrôle avant la production</h2>
+<table><thead><tr><th>Domaine</th><th>À vérifier</th></tr></thead><tbody>
+<tr><td>Réseau</td><td>Plages d'adresses sans recouvrement. Private Link activé si les données sont sensibles. Endpoints serverless à l'état <code>ESTABLISHED</code>.</td></tr>
+<tr><td>Accès</td><td>Droits accordés à des groupes uniquement. Approbation obligatoire sur les environnements <code>infra-staging</code> et <code>infra-prod</code>.</td></tr>
+<tr><td>Données</td><td>Réplication choisie selon le RPO et le RTO. Aucune règle de cycle de vie sur un chemin contenant des tables Delta.</td></tr>
+<tr><td>Conformité</td><td>Données bancaires ou de santé : décider du profil de conformité (<code>PCI_DSS</code>, <code>HIPAA</code>) avant la mise en service. Retirer une norme ensuite recrée le workspace.</td></tr>
+<tr><td>Exploitation</td><td>Adresse d'équipe dans les alertes. Test de restauration d'un fichier supprimé. Test de restauration d'une version de l'état Terraform.</td></tr>
+</tbody></table>
+<h3>Hors périmètre</h3>
+<p>Clés de chiffrement gérées par le client, pare-feu du stockage interne du workspace, reprise d'activité dans une seconde région, masquage des colonnes (à gérer avec les tables). À prévoir séparément si votre politique de sécurité l'exige.</p>
+</body></html>
