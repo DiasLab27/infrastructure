@@ -1,0 +1,11 @@
+# Accepted findings. Each one needs a reason.
+
+# Terraform state account: Microsoft-hosted CI agents have no fixed IP. Access requires an
+# Entra ID role (keys, SAS and anonymous access are off). Set allowed_ip_ranges to close it.
+AZU-0012
+
+# Storage logs go to Log Analytics through azurerm_monitor_diagnostic_setting (modules/monitoring).
+AZU-0057
+
+# Customer-managed keys are not part of the framework. See "Not included" in README.md.
+AZU-0060

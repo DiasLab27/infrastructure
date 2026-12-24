@@ -1,0 +1,13 @@
+steps:
+  - checkout: self
+    fetchDepth: 1
+  - script: |
+      set -euo pipefail
+      cd "$(mktemp -d)"
+      base="https://releases.hashicorp.com/terraform/$(terraformVersion)"
+      file="terraform_$(terraformVersion)_linux_amd64.zip"
+      curl -fsSLO "$base/$file"
+      curl -fsSL "$base/terraform_$(terraformVersion)_SHA256SUMS" | grep " $file\$" | sha256sum --check
+      sudo unzip -qo "$file" terraform -d /usr/local/bin
+      terraform version
+    displayName: Install Terraform $(terraformVersion)
