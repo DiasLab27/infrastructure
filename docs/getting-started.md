@@ -268,3 +268,4 @@ Read the first error message: the later ones are often consequences of it.
 | `403` on storage when running a query | The serverless access is not ready: check step 8 and wait 10 minutes |
 | `Error acquiring the state lock` | Another run is in progress. If you are sure there is none: `scripts/tf.sh dev <stack> force-unlock <lock ID>` |
 | Expired token or login error | Run `az login` again |
+| `AADSTS70011` or `scope ... does not exist` in step 6 or 8 | You sign in as a guest or with a personal account: set `azure_tenant_id` in `envs/global/account.tfvars` and `envs/*/workspace.tfvars` (`az account show --query tenantId -o tsv`) |

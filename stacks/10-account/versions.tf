@@ -12,7 +12,8 @@ terraform {
 }
 
 provider "databricks" {
-  host       = "https://accounts.azuredatabricks.net"
-  account_id = var.databricks_account_id
-  auth_type  = var.databricks_auth_type
+  host            = "https://accounts.azuredatabricks.net"
+  account_id      = var.databricks_account_id
+  auth_type       = var.databricks_auth_type
+  azure_tenant_id = var.azure_tenant_id
 }

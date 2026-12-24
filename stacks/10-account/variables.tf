@@ -3,6 +3,12 @@ variable "databricks_account_id" {
   type        = string
 }
 
+variable "azure_tenant_id" {
+  description = "Entra tenant ID (az account show --query tenantId -o tsv). Set it when you sign in as a guest or with a personal Microsoft account: otherwise the account-level provider asks for a token in the wrong tenant (AADSTS70011)."
+  type        = string
+  default     = null
+}
+
 variable "databricks_auth_type" {
   description = "Provider authentication. Fixed so a local ~/.databrickscfg profile is never picked up by accident."
   type        = string

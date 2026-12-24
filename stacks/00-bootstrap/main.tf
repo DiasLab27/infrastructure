@@ -44,10 +44,14 @@ resource "azurerm_storage_account" "state" {
     }
   }
 
-  network_rules {
-    default_action = length(var.allowed_ip_ranges) > 0 ? "Deny" : "Allow"
-    bypass         = ["AzureServices"]
-    ip_rules       = var.allowed_ip_ranges
+  # Azure does not return the default "Allow" rules: declaring them would show a change on every plan.
+  dynamic "network_rules" {
+    for_each = length(var.allowed_ip_ranges) > 0 ? [1] : []
+    content {
+      default_action = "Deny"
+      bypass         = ["AzureServices"]
+      ip_rules       = var.allowed_ip_ranges
+    }
   }
 
   lifecycle {
