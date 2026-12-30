@@ -130,7 +130,7 @@ variable "data_lake" {
   type = object({
     containers                 = optional(set(string), ["bronze", "silver", "gold"])
     replication_type           = optional(string, "ZRS")
-    soft_delete_retention_days = optional(number, 30)
+    soft_delete_retention_days = optional(number, 14)
     file_events_enabled        = optional(bool, true)
     allowed_ip_ranges          = optional(list(string), [])
     lifecycle_rules = optional(map(object({

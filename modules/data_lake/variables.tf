@@ -48,7 +48,7 @@ variable "containers" {
 variable "soft_delete_retention_days" {
   description = "Retention of deleted blobs and containers. Blob versioning is NOT available on ADLS Gen2, so this is the safety net."
   type        = number
-  default     = 30
+  default     = 14
 }
 
 variable "allowed_ip_ranges" {

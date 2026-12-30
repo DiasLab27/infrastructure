@@ -127,7 +127,7 @@ Everything is in `envs/<environment>/`:
 | `workspace.compliance_security_profile_standards` | none | For example `["PCI_DSS"]`. Extra cost, and removing one recreates the workspace |
 | `data_lake.containers` | bronze, silver, gold | `unity-catalog` is always added |
 | `data_lake.replication_type` | `ZRS` | `LRS` is cheapest, `GZRS` survives the loss of a region |
-| `data_lake.soft_delete_retention_days` | `30` | How long deleted files can be recovered |
+| `data_lake.soft_delete_retention_days` | `14` | How long deleted files can be recovered |
 | `data_lake.lifecycle_rules` | raw files | Moves or **deletes** old files. Never target Delta tables |
 | `key_vault.integration` | `unity_catalog` | See [Secrets](#secrets) |
 | `key_vault.secrets_officer_principal_ids` | none | Groups that manage secrets |
@@ -262,7 +262,7 @@ This writes the values listed in `bundle_variables`, and prints the workspace ad
 
 ## Operations
 
-**Recover a deleted file.** Restore it from the Azure portal within 30 days: storage account, container, *Show deleted blobs*. For a table, use Delta history: `RESTORE TABLE ... TO VERSION AS OF ...`.
+**Recover a deleted file.** Restore it from the Azure portal within 14 days: storage account, container, *Show deleted blobs*. For a table, use Delta history: `RESTORE TABLE ... TO VERSION AS OF ...`.
 
 **Recover a damaged state.** The state storage keeps earlier versions for 90 days. Restore the previous version of `<stack>.tfstate` in the container of the environment, then run `plan` before anything else.
 
