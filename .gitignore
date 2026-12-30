@@ -13,6 +13,10 @@ modules/**/.terraform.lock.hcl
 # Databricks bundles
 .databricks/
 
+# Private settings of envs/: IDs, addresses, state location
+*.local.tfvars
+*.local.hcl
+
 # Secrets: never commit
 .env
 *.pem

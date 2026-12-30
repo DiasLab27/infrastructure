@@ -15,7 +15,8 @@ project="$1" environment="$2" cidr="$3" production=false
 need terraform
 target="$ROOT/envs/$environment"
 [[ ! -e "$target" ]] || die "envs/$environment already exists"
-cp -R "$ROOT/envs/_template" "$target"
+mkdir "$target"
+cp "$ROOT"/envs/_template/{backend.hcl,common.tfvars,platform.tfvars,workspace.tfvars} "$target"/
 
 for file in "$target"/*; do
   content=$(<"$file")

@@ -100,6 +100,8 @@ If groups with these names already exist in your company, choose other names and
 
 Terraform needs a place to store its state before it can build anything. This step creates it, along with the identities the CI will use later.
 
+> **Is your copy of this repository public?** Put your IDs and email addresses in `.local` files, which Git ignores: see [Private values](documentation.md#private-values).
+
 Open `envs/global/bootstrap.tfvars` and:
 
 1. Set `subscription_id` to your subscription ID.

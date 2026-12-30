@@ -99,6 +99,21 @@ Everything is in `envs/<environment>/`:
 
 `envs/global/` holds the settings of the two shared stacks. `envs/_template/` is the model used by `new-env.sh`.
 
+### Private values
+
+If the repository is public, keep your IDs and email addresses out of it. Put them in a second file with `.local` in its name:
+
+| Committed file | Private file, ignored by Git |
+|---|---|
+| `platform.tfvars` | `platform.local.tfvars` |
+| `backend.hcl` | `backend.local.hcl` |
+
+It works for every file of `envs/`. The scripts read the private file last, so its values win. A setting is replaced as a whole: to change `alert_emails`, copy the full `monitoring = { ... }` block.
+
+- As soon as `envs/global/bootstrap.local.tfvars` exists, `bootstrap.sh` writes the location of the state in `backend.local.hcl`
+- Git does not save these files, and `git clean -x` deletes them. Keep a copy in a safe place
+- The CI does not see them. Provide them as secure files, or use a private repository
+
 ### common.tfvars
 
 | Setting | Default | Meaning |

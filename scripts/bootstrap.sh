@@ -10,11 +10,20 @@ need az
 need jq
 
 vars="$ROOT/envs/global/bootstrap.tfvars"
-backend="$ROOT/envs/global/backend.hcl"
+backend=$(backend_file "$ROOT/envs/global")
+var_args=("-var-file=$vars")
 stack_dir="$ROOT/stacks/00-bootstrap"
 override="$stack_dir/bootstrap_override.tf"
 local_state="$WORK_DIR/bootstrap.tfstate"
 check_placeholders "$vars"
+private_vars=$(local_file "$vars")
+if [[ -f "$private_vars" ]]; then
+  check_placeholders "$private_vars"
+  var_args+=("-var-file=$private_vars")
+fi
+# With private settings, the location of the state is private too.
+backend_name=backend.hcl
+if [[ -f "$private_vars" || -f "$ROOT/envs/global/backend.local.hcl" ]]; then backend_name=backend.local.hcl; fi
 
 write_backend() { # <outputs json> <file> <container>
   jq -r --arg container "$3" '.state_backend.value |
@@ -28,16 +37,16 @@ write_backend() { # <outputs json> <file> <container>
 
 finish() { # <outputs json>
   local environment
-  echo "==> Writing envs/*/backend.hcl"
-  write_backend "$1" "$backend" global
+  echo "==> Writing envs/*/$backend_name"
+  write_backend "$1" "$ROOT/envs/global/$backend_name" global
   while read -r environment; do
     mkdir -p "$ROOT/envs/$environment"
-    write_backend "$1" "$ROOT/envs/$environment/backend.hcl" "$environment"
+    write_backend "$1" "$ROOT/envs/$environment/$backend_name" "$environment"
   done < <(jq -r '.environments.value[]' <<<"$1")
   echo
   echo "Client IDs of the deployment identities:"
   jq '.identities.value' <<<"$1"
-  echo "Commit envs/*/backend.hcl."
+  if [[ $backend_name == backend.hcl ]]; then echo "Commit envs/*/backend.hcl."; fi
 }
 
 # Already bootstrapped: ordinary plan and apply on the remote state
@@ -64,7 +73,7 @@ terraform {
 }
 EOF
 tf init -input=false -reconfigure
-tf apply -var-file="$vars"
+tf apply "${var_args[@]}"
 outputs=$(tf output -json)
 
 echo "==> Moving the state to Azure"

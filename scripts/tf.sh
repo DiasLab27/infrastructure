@@ -45,7 +45,7 @@ esac
 if [[ $scope == global && $environment != global ]]; then die "$stack belongs to the \"global\" environment"; fi
 if [[ $scope == env && $environment == global ]]; then die "$stack needs an environment, not \"global\""; fi
 
-backend="$env_dir/backend.hcl"
+backend=$(backend_file "$env_dir")
 check_placeholders "$backend" "${var_files[@]}"
 
 # One working directory per environment and stack: dev can never reuse prod's backend.
@@ -54,7 +54,15 @@ plan_file="$TF_DATA_DIR/plan.tfplan"
 mkdir -p "$TF_DATA_DIR"
 
 var_args=()
-for file in "${var_files[@]}"; do var_args+=("-var-file=$file"); done
+for file in "${var_files[@]}"; do
+  var_args+=("-var-file=$file")
+  # Private values, read last: they replace the committed ones.
+  private=$(local_file "$file")
+  if [[ -f "$private" ]]; then
+    check_placeholders "$private"
+    var_args+=("-var-file=$private")
+  fi
+done
 
 if [[ $stack == 30-workspace ]]; then
   TF_VAR_state_backend=$(printf '{"subscription_id":"%s","resource_group_name":"%s","storage_account_name":"%s","container_name":"%s"}' \
@@ -98,6 +106,8 @@ case "$command" in
   destroy)
     [[ $scope == env ]] || die "global stacks are not destroyed by this script"
     [[ "$(hcl_value "$env_dir/common.tfvars" is_production)" == false ]] || die "$environment is a production environment: destroy refused"
+    private="$env_dir/common.local.tfvars"
+    if [[ -f "$private" && "$(hcl_value "$private" is_production)" == true ]]; then die "$environment is a production environment: destroy refused"; fi
     ensure_init
     tf destroy "${var_args[@]}" "$@"
     ;;
