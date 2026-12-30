@@ -29,5 +29,5 @@ key_vault = {
 monitoring = {
   log_retention_days = 30
   alert_emails       = ["CHANGE_ME@example.com"]
-  monthly_budget     = 500 # billing currency; null = no budget
+  monthly_budget     = 50 # billing currency; null = no budget
 }

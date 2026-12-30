@@ -1,6 +1,7 @@
 # Read by: scripts/tf.sh global 10-account (run by a Databricks account admin)
 databricks_account_id = "00000000-0000-0000-0000-000000000000" # CHANGE_ME: accounts.azuredatabricks.net > user menu
-location              = "westeurope"
+# azure_tenant_id = "<tenant ID>" # needed if you sign in as a guest or with a personal account
+location = "francecentral"
 
 # Recent accounts already have a metastore in each region: keep false in that case.
 create_metastore = false

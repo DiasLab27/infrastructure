@@ -1,6 +1,7 @@
 # Read by: 30-workspace
 databricks_account_id = "00000000-0000-0000-0000-000000000000" # CHANGE_ME
-metastore_id          = null                                   # only if the workspace is not attached to a metastore automatically
+# azure_tenant_id = "<tenant ID>" # needed if you sign in as a guest or with a personal account
+metastore_id = null # only if the workspace is not attached to a metastore automatically
 
 serverless_private_connectivity = { enabled = true }
 

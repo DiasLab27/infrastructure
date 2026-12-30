@@ -2,7 +2,7 @@
 project             = "lakehouse"
 environment         = "dev"
 is_production       = false
-location            = "westeurope"
+location            = "francecentral"
 owner               = "data-platform"
-cost_center         = "CHANGE_ME"
+cost_center         = "data-platform"
 data_classification = "internal"
